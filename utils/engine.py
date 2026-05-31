@@ -102,7 +102,7 @@ def train_one_epoch(model: torch.nn.Module,
         if mixup_fn is not None:
             samples, targets = mixup_fn(samples, targets)
 
-        with torch.cuda.amp.autocast():
+        with torch.amp.autocast('cuda'):
             # Forward pass
             # outputlist contains intermediate features for SOA strategy
             outputs, outputlist = model(samples)
@@ -176,7 +176,7 @@ def evaluate(data_loader, model, device, args=None):
         images = images.to(device, non_blocking=True)
         target = target.to(device, non_blocking=True)
 
-        with torch.cuda.amp.autocast():
+        with torch.amp.autocast('cuda'):
             output, _ = model(images)
             
         probs = torch.sigmoid(output)

@@ -42,18 +42,17 @@ def get_args_parser():
     parser.add_argument('--finetune', default='', help='Path to well-trained checkpoint')
     parser.add_argument('--adapter_dim', default=64, type=int)
     parser.add_argument('--adapter_mode', default='AKU', type=str)
-    
+
     # TTA specific parameters
     parser.add_argument('--tta_lr', type=float, default=1e-3, help='Learning rate for TTA')
     parser.add_argument('--ttul_epochs', type=int, default=1, help='Epochs for Unsupervised stage')
     parser.add_argument('--ttpl_epochs', type=int, default=1, help='Epochs for Pseudo-supervised stage')
-    parser.add_argument('--adapter_dim', default=64, type=int, help='Dimension of AKU Adapter')
     parser.add_argument('--adaptation_mode', default='ttul', type=str, 
                         help='Fine-tuning strategy: ttul, adapter, full, head, or custom')
     
     # data and environment
     parser.add_argument('--data_path', default='./data/MuReD', type=str)
-    parser.add_argument('--dataset', default='MuReD', type=str, choices=['MuReD', 'ODIR'])
+    parser.add_argument('--dataset', default='MuReD', type=str, choices=['MuReD', 'ODIR', 'ADAM'])
     parser.add_argument('--nb_classes', default=20, type=int)
     parser.add_argument('--device', default='cuda')
     parser.add_argument('--num_workers', default=4, type=int)
@@ -175,7 +174,10 @@ def main(args):
     elif args.dataset == 'Messidor':
         dataset_test = build_MESSDIOR2_dataset(is_train='test', args=args)
         fdcm_matrix = None
-    
+    elif args.dataset == 'ADAM':
+        dataset_test = build_dataset(is_train='test', args=args)
+        fdcm_matrix = None
+
     data_loader_test = torch.utils.data.DataLoader(
         dataset_test, batch_size=args.batch_size, 
         shuffle=False, num_workers=args.num_workers, drop_last=False
@@ -189,8 +191,9 @@ def main(args):
         adapter_dim=args.adapter_dim
     )
     
-    checkpoint = torch.load(args.finetune, map_location='cpu')
-    base_model.load_state_dict(checkpoint['model'], strict=False)
+    checkpoint = torch.load(args.finetune, map_location='cpu', weights_only=False)
+    checkpoint_model = checkpoint.get('model', checkpoint)
+    base_model.load_state_dict(checkpoint_model, strict=False)
     base_model.to(device)
     base_model.eval() # Base model stays in eval mode
     

@@ -57,7 +57,19 @@ DATASET_CONFIGS = {
         'class_names': ['Normal', 'DR_Referable'],
         'default_path': './data/Messidor2',
         'fdcm_key': None # tagged as None since no FDCM is used
-    }
+    },
+
+    'ADAM': {
+        'num_classes': 20,
+        'class_names': [
+            'DR', 'NORMAL', 'MH', 'ODC', 'TSLN',
+            'ARMD', 'DN', 'MYA', 'BRVO', 'ODP',
+            'CRVO', 'CNV', 'RS', 'ODE', 'LS',
+            'CSR', 'HTR', 'ASR', 'CRS', 'OTHER'
+        ],
+        'default_path': './data/ADAM',
+        'fdcm_key': None
+    },
 }
 
 # ==============================================================================

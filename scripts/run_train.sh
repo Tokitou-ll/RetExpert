@@ -1,16 +1,22 @@
 #!/bin/bash
+# 运行方式：bash scripts/run_train.sh（从项目根目录）
+set -e
+cd "$(dirname "$0")/.."
+source venv/bin/activate
 
-# set GPU devices
-export CUDA_VISIBLE_DEVICES=0,1,2,3
+export CUDA_VISIBLE_DEVICES=0,1
 
-# pretrained model path
-PRETRAINED_PATH="../pretrained_model/RETFound_cfp_weights.pth"
-DATA_PATH="../data/MuReD"
+PRETRAINED_PATH="./pretrained_model/RETFound_cfp_weights.pth"
+DATA_PATH="./data/MuReD"
 
-# start distributed training
-# adapter_mode: AKU, AKU_tt
-# tuning_mode: adapter (adapter, projection, head, norm), head, batchnorm, full, last_blocks
-python -m torch.distributed.launch --nproc_per_node=4 --master_port=29500 train.py \
+mkdir -p logs output_dir/mured_retexpert_run1
+
+# batch_size=16 x 2 GPU x accum_iter=2 = 等效 batch 64（与论文 4-GPU 一致）
+# 若 OOM，改为 --batch_size 8 --accum_iter 4
+torchrun \
+    --nproc_per_node=2 \
+    --master_port=29500 \
+    train.py \
     --dataset MuReD \
     --data_path ${DATA_PATH} \
     --nb_classes 20 \
@@ -18,6 +24,7 @@ python -m torch.distributed.launch --nproc_per_node=4 --master_port=29500 train.
     --finetune ${PRETRAINED_PATH} \
     --input_size 224 \
     --batch_size 16 \
+    --accum_iter 2 \
     --epochs 200 \
     --lr 1e-3 \
     --weight_decay 0.05 \
@@ -28,4 +35,5 @@ python -m torch.distributed.launch --nproc_per_node=4 --master_port=29500 train.
     --gamma_FDCM 0.1 \
     --alpha_SOA 0.1 \
     --output_dir ./output_dir/mured_retexpert_run1 \
-    --seed 42
+    --seed 42 \
+    --pin_mem 2>&1 | tee logs/train_mured.log

@@ -46,12 +46,11 @@ def get_args_parser():
     parser.add_argument('--drop_path', type=float, default=0.2)
     parser.add_argument('--finetune', default='', help='Path to pretrained checkpoint (e.g. RETFound)')
     parser.add_argument('--adapter_dim', default=64, type=int, help='Dimension of AKU Adapter')
-    parser.add_argument('--tuning_mode', default='adapter', type=str, 
+    parser.add_argument('--tuning_mode', default='adapter', type=str,
                         help='Fine-tuning strategy: adapter, full, head, or custom')
-    
+
     # RetExpert specific parameters
-    parser.add_argument('--adapter_dim', default=64, type=int, help='Dimension of AKU Adapter')
-    parser.add_argument('--adapter_mode', default='AKU', type=str, choices=['AKU', 'AKU_att'], 
+    parser.add_argument('--adapter_mode', default='AKU', type=str, choices=['AKU', 'AKU_att'],
                         help='AKU=Adapter in Attn&MLP; AKU_att=Adapter in Attn only')
     
     # optimizer and lr schedule
@@ -77,6 +76,16 @@ def get_args_parser():
     parser.add_argument('--num_workers', default=8, type=int)
     parser.add_argument('--pin_mem', action='store_true')
     parser.add_argument('--dist_url', default='env://', help='url used to set up distributed training')
+    parser.add_argument('--local-rank', type=int, default=0)
+    parser.add_argument('--dist_on_itp', action='store_true')
+    parser.add_argument('--task', default='', type=str, help='Prefix for checkpoint filename')
+
+    # augmentation parameters (required by utils/datasets.py build_transform)
+    parser.add_argument('--color_jitter', type=float, default=None)
+    parser.add_argument('--aa', type=str, default='rand-m9-mstd0.5-inc1')
+    parser.add_argument('--reprob', type=float, default=0.25)
+    parser.add_argument('--remode', type=str, default='pixel')
+    parser.add_argument('--recount', type=int, default=1)
 
     return parser
 
@@ -144,9 +153,9 @@ def main(args):
 
     # load pretrained weights (e.g. RETFound)
     if args.finetune:
-        checkpoint = torch.load(args.finetune, map_location='cpu')
+        checkpoint = torch.load(args.finetune, map_location='cpu', weights_only=False)
         print("Load pre-trained checkpoint from: %s" % args.finetune)
-        checkpoint_model = checkpoint['model']
+        checkpoint_model = checkpoint.get('model', checkpoint)
         
         # process state_dict to remove mismatched keys
         state_dict = model.state_dict()
@@ -161,7 +170,7 @@ def main(args):
     model.to(device)
     model_without_ddp = model
     if args.distributed:
-        model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[args.gpu])
+        model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[args.gpu], find_unused_parameters=True)
         model_without_ddp = model.module
 
     # 5. Freeze Parameters (Freeze Backbone, Unfreeze Adapter/Norm/Head)

@@ -1,16 +1,18 @@
 #!/bin/bash
+# 运行方式：bash scripts/run_tta_ADAM.sh（从项目根目录）
+set -e
+cd "$(dirname "$0")/.."
+source venv/bin/activate
 
 export CUDA_VISIBLE_DEVICES=0
 
-# path to ADAM dataset
-DATA_PATH="../data/ADAM"
-# use the checkpoint from MuRed-RetExpert
+DATA_PATH="./data/ADAM"
 CHECKPOINT_PATH="./output_dir/mured_retexpert_run1/checkpoint-best.pth"
+
+mkdir -p logs output_dir_tta/tta_ADAM_results
 
 echo "Starting Test-Time Adaptation on ADAM..."
 
-# adapter_mode: AKU, AKU_tt
-# adaptation_mode: ttul (adapter, projection, norm), adapter, head, batchnorm, full, last_blocks
 python test_tta.py \
     --dataset ADAM \
     --data_path ${DATA_PATH} \
@@ -24,6 +26,8 @@ python test_tta.py \
     --ttpl_epochs 1 \
     --adapter_mode AKU \
     --adaptation_mode adapter \
-    --output_dir ./output_dir/tta_ADAM_results
+    --output_dir ./output_dir_tta/tta_ADAM_results \
+    2>&1 | tee logs/tta_adam.log
 
-echo "TTA Finished."
+echo "TTA Finished. Results:"
+cat output_dir_tta/tta_ADAM_results/tta_results.txt
